@@ -1,0 +1,5 @@
+.DS_Store
+dist/
+state/
+swift-menu/.build/
+config/config.json

@@ -1,0 +1,12 @@
+{
+  "codexHome": "~/.codex",
+  "pollIntervalSeconds": 300,
+  "resumePrompt": "继续任务",
+  "autoMonitorGoalStatuses": [],
+  "watchedThreads": [],
+  "maxConcurrentResumes": 1,
+  "resumeSpacingMinutes": 3,
+  "resetSafetyDelayMinutes": 3,
+  "dryRun": false,
+  "quotaSource": "auto"
+}
