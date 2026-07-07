@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-APP_DIR="$ROOT_DIR/tools/codex-quota-watch/dist/CodexQuotaWatch.app"
+TOOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_DIR="$TOOL_DIR/dist/CodexQuotaWatch.app"
 EXECUTABLE="$APP_DIR/Contents/MacOS/CodexQuotaWatch"
 PLIST="$HOME/Library/LaunchAgents/com.local.codex-quota-watch-swift.plist"
 
 if [ ! -x "$EXECUTABLE" ]; then
-  "$ROOT_DIR/tools/codex-quota-watch/scripts/build-swift-app.sh" >/dev/null
+  "$TOOL_DIR/scripts/build-swift-app.sh" >/dev/null
 fi
 
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
@@ -33,7 +33,7 @@ cat > "$PLIST" <<PLIST
   <key>StandardErrorPath</key>
   <string>$HOME/Library/Logs/codex-quota-watch-swift.err.log</string>
   <key>WorkingDirectory</key>
-  <string>$ROOT_DIR</string>
+  <string>$TOOL_DIR</string>
 </dict>
 </plist>
 PLIST

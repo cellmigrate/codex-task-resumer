@@ -1,0 +1,35 @@
+{
+  "name": "codex-task-resumer",
+  "version": "0.1.0",
+  "description": "Native macOS menu bar watcher for Codex quota and resumable tasks.",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "codex-task-resumer": "bin/watcher.mjs"
+  },
+  "scripts": {
+    "init": "node bin/watcher.mjs init",
+    "quota": "node bin/watcher.mjs quota",
+    "tasks": "node bin/watcher.mjs tasks",
+    "status": "node bin/watcher.mjs status",
+    "once": "node bin/watcher.mjs once",
+    "watch": "node bin/watcher.mjs watch",
+    "swift:build": "bash scripts/build-swift-app.sh",
+    "swift:open": "bash scripts/run-swift-menu.sh",
+    "validate": "node --check bin/watcher.mjs",
+    "codex-watch:quota": "node bin/watcher.mjs quota",
+    "codex-watch:tasks": "node bin/watcher.mjs tasks",
+    "codex-watch:status": "node bin/watcher.mjs status",
+    "codex-watch:once": "node bin/watcher.mjs once",
+    "codex-watch": "node bin/watcher.mjs watch",
+    "codex-watch:swift:build": "bash scripts/build-swift-app.sh",
+    "codex-watch:swift:open": "bash scripts/run-swift-menu.sh"
+  },
+  "keywords": [
+    "codex",
+    "macos",
+    "menubar",
+    "quota",
+    "automation"
+  ]
+}

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-TOOL_DIR="$ROOT_DIR/tools/codex-quota-watch"
+TOOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONFIG_FILE="$TOOL_DIR/config/config.json"
 PLIST="$HOME/Library/LaunchAgents/com.local.codex-quota-watch.plist"
 
@@ -38,7 +37,7 @@ cat > "$PLIST" <<PLIST
   <key>StandardErrorPath</key>
   <string>$HOME/Library/Logs/codex-quota-watch.err.log</string>
   <key>WorkingDirectory</key>
-  <string>$ROOT_DIR</string>
+  <string>$TOOL_DIR</string>
 </dict>
 </plist>
 PLIST

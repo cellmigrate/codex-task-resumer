@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SWIFT_DIR="$ROOT_DIR/tools/codex-quota-watch/swift-menu"
-APP_DIR="$ROOT_DIR/tools/codex-quota-watch/dist/CodexQuotaWatch.app"
+TOOL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SWIFT_DIR="$TOOL_DIR/swift-menu"
+APP_DIR="$TOOL_DIR/dist/CodexQuotaWatch.app"
 BUILD_DIR="$SWIFT_DIR/.build"
-MODULE_CACHE="$ROOT_DIR/.build/module-cache"
+MODULE_CACHE="$TOOL_DIR/.build/module-cache"
 
 mkdir -p "$MODULE_CACHE"
 
