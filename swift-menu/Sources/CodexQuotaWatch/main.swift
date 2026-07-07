@@ -194,7 +194,12 @@ final class CodexQuotaWatchApp: NSObject, NSApplicationDelegate {
                 self.runAutoResumeOnce()
             } catch {
                 DispatchQueue.main.async {
-                    self.lastError = "\(error)"
+                    if self.snapshot == nil {
+                        self.lastError = "\(error)"
+                    } else {
+                        self.lastError = nil
+                        self.notify("Codex refresh failed", body: "\(error)")
+                    }
                     self.isRefreshing = false
                     self.renderDashboard()
                 }
@@ -405,6 +410,11 @@ final class CodexQuotaWatchApp: NSObject, NSApplicationDelegate {
         var environment = ProcessInfo.processInfo.environment
         let hermesBin = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".hermes/node/bin").path
         environment["PATH"] = "\(hermesBin):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        let tmpDir = environment["TMPDIR"] ?? NSTemporaryDirectory()
+        environment["TMPDIR"] = tmpDir
+        environment["TMP"] = environment["TMP"] ?? tmpDir
+        environment["TEMP"] = environment["TEMP"] ?? tmpDir
+        environment["SQLITE_TMPDIR"] = environment["SQLITE_TMPDIR"] ?? tmpDir
         process.environment = environment
 
         let stdout = Pipe()
@@ -858,6 +868,10 @@ final class DashboardViewController: NSViewController {
         row.addArrangedSubview(icon)
         row.addArrangedSubview(titleGroup)
         row.addArrangedSubview(NSView.spacer())
+        let refresh = iconButton("arrow.clockwise", tooltip: isRefreshing ? "Refreshing" : "Refresh Now") { [weak self] in self?.onRefresh?() }
+        refresh.isEnabled = !isRefreshing
+        refresh.alphaValue = isRefreshing ? 0.45 : 1
+        row.addArrangedSubview(refresh)
         row.addArrangedSubview(iconButton("gearshape", tooltip: "Settings") { [weak self] in self?.onOpenConfig?() })
         return row
     }
@@ -958,6 +972,7 @@ final class DashboardViewController: NSViewController {
         let detail = label(short(error, 120), size: 12, weight: .regular, color: .secondaryLabelColor)
         detail.toolTip = error
         content.addArrangedSubview(detail)
+        content.addArrangedSubview(textButton("Retry Now", style: .secondary, width: 96) { [weak self] in self?.onRefresh?() })
         return card(content)
     }
 

@@ -8,5 +8,6 @@
   "resumeSpacingMinutes": 3,
   "resetSafetyDelayMinutes": 3,
   "dryRun": false,
-  "quotaSource": "auto"
+  "quotaSource": "auto",
+  "recentActivitySource": "state"
 }

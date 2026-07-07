@@ -13,7 +13,7 @@ const EXAMPLE_CONFIG = path.join(TOOL_DIR, "config", "config.example.json");
 const STATE_FILE = path.join(TOOL_DIR, "state", "watch-state.json");
 const EVENTS_FILE = path.join(TOOL_DIR, "state", "events.jsonl");
 const QUOTA_CACHE_FILE = path.join(TOOL_DIR, "state", "quota-cache.json");
-const SQLITE_SNAPSHOT_DIR = path.join(TOOL_DIR, "state", "sqlite-snapshots");
+const SQLITE_SNAPSHOT_DIR = path.join(os.tmpdir(), "codex-task-resumer-sqlite-snapshots");
 
 const DEFAULT_CONFIG_OBJECT = {
   codexHome: "~/.codex",
@@ -25,7 +25,8 @@ const DEFAULT_CONFIG_OBJECT = {
   resumeSpacingMinutes: 3,
   resetSafetyDelayMinutes: 3,
   dryRun: false,
-  quotaSource: "auto"
+  quotaSource: "auto",
+  recentActivitySource: "state"
 };
 
 const AUTH_REFRESH_ENDPOINT = "https://auth.openai.com/oauth/token";
@@ -132,6 +133,9 @@ function loadConfig(configPath) {
   config.maxConcurrentResumes = Math.max(1, Number(config.maxConcurrentResumes) || 1);
   config.resumeSpacingMinutes = Math.max(0, Number(config.resumeSpacingMinutes) || 0);
   config.resetSafetyDelayMinutes = Math.max(0, Number(config.resetSafetyDelayMinutes) || 0);
+  config.recentActivitySource = ["state", "logs"].includes(config.recentActivitySource)
+    ? config.recentActivitySource
+    : "state";
   return config;
 }
 
@@ -251,17 +255,19 @@ async function readTasks(config, state) {
     "tokens_used as tokensUsed, time_used_seconds as timeUsedSeconds, created_at_ms as goalCreatedAtMs, updated_at_ms as goalUpdatedAtMs",
     "from thread_goals order by updated_at_ms desc;"
   ].join(" ")).catch(() => []) : [];
-  const activityRows = fs.existsSync(logsDb) ? await sqliteJson(logsDb, [
+  const activityRows = config.recentActivitySource === "logs" && fs.existsSync(logsDb) ? await sqliteJson(logsDb, [
     "select thread_id as threadId, max(ts) as lastLogTs from logs",
     "where thread_id is not null group by thread_id;"
-  ].join(" ")).catch(() => []) : [];
+  ].join(" "), { optional: true, snapshot: false }) : [];
 
   const goals = new Map(goalRows.map((row) => [row.threadId, row]));
   const activities = new Map(activityRows.map((row) => [row.threadId, row]));
   return threadRows.filter(isUserVisibleThread).map((thread) => {
     const goal = goals.get(thread.threadId) ?? {};
     const activity = activities.get(thread.threadId);
-    const lastActivityAtMs = Number(activity?.lastLogTs) > 0 ? Number(activity.lastLogTs) * 1000 : null;
+    const logActivityAtMs = Number(activity?.lastLogTs) > 0 ? Number(activity.lastLogTs) * 1000 : null;
+    const fallbackActivityAtMs = numericOrNull(thread.updatedAtMs);
+    const lastActivityAtMs = logActivityAtMs ?? fallbackActivityAtMs;
     const task = {
       threadId: thread.threadId,
       title: firstContentLine(thread.title || goal.objective || thread.threadId),
@@ -775,28 +781,65 @@ function isoFromMs(value) {
   return Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : null;
 }
 
-async function sqliteJson(dbPath, sql) {
-  const target = await sqliteQueryTarget(dbPath);
-  const args = target.readonly
-    ? ["-readonly", "-json", target.path, sql]
-    : ["-json", target.path, sql];
-  const stdout = await runCapture("/usr/bin/sqlite3", args);
+async function sqliteJson(dbPath, sql, options = {}) {
+  const attempts = options.snapshot === false
+    ? [sqliteJsonDirect]
+    : [sqliteJsonSnapshot, sqliteJsonDirect];
+  let lastError = null;
+
+  for (const attempt of attempts) {
+    try {
+      return await attempt(dbPath, sql);
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  if (options.optional) return [];
+  throw new Error(`${messageOf(lastError)} [db=${dbPath}]`);
+}
+
+async function sqliteJsonDirect(dbPath, sql) {
+  const stdout = await runCapture("/usr/bin/sqlite3", ["-readonly", "-json", dbPath, sql], sqliteEnvironment());
+  return parseSqliteJson(stdout);
+}
+
+async function sqliteJsonSnapshot(dbPath, sql) {
+  const snapshotPath = await createSqliteSnapshot(dbPath);
+  try {
+    const stdout = await runCapture("/usr/bin/sqlite3", ["-json", snapshotPath, sql], sqliteEnvironment());
+    return parseSqliteJson(stdout);
+  } finally {
+    try {
+      fs.unlinkSync(snapshotPath);
+    } catch {
+      // best-effort cleanup
+    }
+  }
+}
+
+async function createSqliteSnapshot(dbPath) {
+  const name = `${path.basename(dbPath)}-${process.pid}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  fs.mkdirSync(SQLITE_SNAPSHOT_DIR, { recursive: true });
+  const snapshotPath = path.join(SQLITE_SNAPSHOT_DIR, name);
+  await runCapture("/usr/bin/sqlite3", [dbPath, `.backup '${sqliteDotQuote(snapshotPath)}'`], sqliteEnvironment());
+  return snapshotPath;
+}
+
+function parseSqliteJson(stdout) {
   if (stdout.trim().length === 0) return [];
   return JSON.parse(stdout);
 }
 
-async function sqliteQueryTarget(dbPath) {
-  const name = path.basename(dbPath);
-  if (name === "logs_2.sqlite") return { path: dbPath, readonly: true };
-  fs.mkdirSync(SQLITE_SNAPSHOT_DIR, { recursive: true });
-  const snapshotPath = path.join(SQLITE_SNAPSHOT_DIR, name);
-  try {
-    fs.unlinkSync(snapshotPath);
-  } catch {
-    // snapshot did not exist
-  }
-  await runCapture("/usr/bin/sqlite3", [dbPath, `.backup '${sqliteDotQuote(snapshotPath)}'`]);
-  return { path: snapshotPath, readonly: false };
+function sqliteEnvironment() {
+  const tmpDir = process.env.TMPDIR || os.tmpdir();
+  return {
+    ...process.env,
+    TMPDIR: tmpDir,
+    TMP: process.env.TMP || tmpDir,
+    TEMP: process.env.TEMP || tmpDir,
+    SQLITE_TMPDIR: process.env.SQLITE_TMPDIR || tmpDir
+  };
 }
 
 function sqliteDotQuote(value) {
