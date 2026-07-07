@@ -128,6 +128,7 @@ final class CodexQuotaWatchApp: NSObject, NSApplicationDelegate {
         .deletingLastPathComponent()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        ProcessInfo.processInfo.disableAutomaticTermination("Codex Task Resumer runs from the menu bar")
         NSApp.setActivationPolicy(.accessory)
         config = loadConfig()
 
@@ -943,7 +944,6 @@ final class DashboardViewController: NSViewController {
         row.spacing = 34
         row.translatesAutoresizingMaskIntoConstraints = false
         row.distribution = .equalSpacing
-        row.widthAnchor.constraint(equalToConstant: 532).isActive = true
 
         row.addArrangedSubview(actionButton("arrow.clockwise", title: "Refresh", shortcut: "⌘R") { [weak self] in self?.onRefresh?() })
         row.addArrangedSubview(actionButton("plus.circle", title: "Add by Thread ID", shortcut: "⌘N") { [weak self] in self?.onAddByThreadId?() })
@@ -1168,7 +1168,7 @@ enum TextButtonStyle {
 final class CallbackButton: NSButton {
     var onClick: (() -> Void)?
 
-    init(symbolName: String, tooltip: String, onClick: (() -> Void)? = nil) {
+    init(symbolName: String, tooltip: String, size: NSSize = NSSize(width: 24, height: 24), onClick: (() -> Void)? = nil) {
         self.onClick = onClick
         super.init(frame: .zero)
         image = NSImage(systemSymbolName: symbolName, accessibilityDescription: tooltip)
@@ -1179,8 +1179,8 @@ final class CallbackButton: NSButton {
         action = #selector(tapped)
         toolTip = tooltip
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: 24).isActive = true
-        heightAnchor.constraint(equalToConstant: 24).isActive = true
+        widthAnchor.constraint(equalToConstant: size.width).isActive = true
+        heightAnchor.constraint(equalToConstant: size.height).isActive = true
     }
 
     required init?(coder: NSCoder) {
@@ -1355,9 +1355,7 @@ func verticalSpacer(_ height: CGFloat) -> NSView {
 }
 
 func actionButton(_ symbol: String, title: String, shortcut: String, onClick: (() -> Void)? = nil) -> NSView {
-    let button = CallbackButton(symbolName: symbol, tooltip: title, onClick: onClick)
-    button.widthAnchor.constraint(equalToConstant: 34).isActive = true
-    button.heightAnchor.constraint(equalToConstant: 30).isActive = true
+    let button = CallbackButton(symbolName: symbol, tooltip: title, size: NSSize(width: 34, height: 30), onClick: onClick)
 
     let titleLabel = label(title, size: 10, weight: .regular, color: .labelColor)
     titleLabel.alignment = .center

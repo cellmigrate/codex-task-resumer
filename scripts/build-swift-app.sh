@@ -52,6 +52,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <string>NSApplication</string>
   <key>NSSupportsAutomaticGraphicsSwitching</key>
   <true/>
+  <key>NSSupportsAutomaticTermination</key>
+  <false/>
   <key>NSUserNotificationAlertStyle</key>
   <string>banner</string>
 </dict>
