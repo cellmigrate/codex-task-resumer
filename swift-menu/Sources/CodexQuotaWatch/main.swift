@@ -128,7 +128,7 @@ final class CodexQuotaWatchApp: NSObject, NSApplicationDelegate {
         .deletingLastPathComponent()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        ProcessInfo.processInfo.disableAutomaticTermination("Codex Task Resumer runs from the menu bar")
+        keepMenuBarAppResident()
         NSApp.setActivationPolicy(.accessory)
         config = loadConfig()
 
@@ -166,6 +166,14 @@ final class CodexQuotaWatchApp: NSObject, NSApplicationDelegate {
         renderDashboard()
         refreshNow()
         scheduleTimer()
+        DispatchQueue.main.async { [weak self] in
+            self?.keepMenuBarAppResident()
+        }
+    }
+
+    private func keepMenuBarAppResident() {
+        ProcessInfo.processInfo.disableAutomaticTermination("Codex Task Resumer runs from the menu bar")
+        ProcessInfo.processInfo.disableSuddenTermination()
     }
 
     @objc private func togglePopover() {
